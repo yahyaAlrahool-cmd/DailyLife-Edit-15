@@ -39,12 +39,14 @@ export function inferAreaFromRouteAndStep(pathname: string, step?: number | null
       case 5:
         return "typing";
       case 6:
-        return "grammar";
+        return "reading";
       case 7:
-        return "writing";
+        return "grammar";
       case 8:
-        return "speaking";
+        return "writing";
       case 9:
+        return "speaking";
+      case 10:
         return "exams";
       default:
         return "listening";

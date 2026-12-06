@@ -1,11 +1,12 @@
 export type StageStepDef = {
-  step: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+  step: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
   key:
     | "listen"
     | "subtitles"
     | "pick_words"
     | "practice_words"
-    | "read_type"
+    | "write"
+    | "read"
     | "grammar"
     | "free_writing"
     | "free_speaking"
@@ -34,28 +35,35 @@ export const STAGE_STEPS_BASE: readonly StageStepDef[] = [
   },
   {
     step: 5,
-    key: "read_type",
-    titleEn: "Read + type phrases",
-    titleAr: "اقرأ واكتب العبارات",
-    defaultMinutes: 12,
+    key: "write",
+    titleEn: "Write",
+    titleAr: "الكتابة",
+    defaultMinutes: 6,
   },
-  { step: 6, key: "grammar", titleEn: "Grammar", titleAr: "القواعد", defaultMinutes: 6 },
   {
-    step: 7,
+    step: 6,
+    key: "read",
+    titleEn: "Read",
+    titleAr: "القراءة",
+    defaultMinutes: 6,
+  },
+  { step: 7, key: "grammar", titleEn: "Grammar", titleAr: "القواعد", defaultMinutes: 6 },
+  {
+    step: 8,
     key: "free_writing",
     titleEn: "Free writing",
     titleAr: "كتابة حرة",
     defaultMinutes: 6,
   },
   {
-    step: 8,
+    step: 9,
     key: "free_speaking",
     titleEn: "Free speaking",
     titleAr: "تحدث حر",
     defaultMinutes: 5,
   },
   {
-    step: 9,
+    step: 10,
     key: "final_exam",
     titleEn: "Final exam",
     titleAr: "الاختبار النهائي",
@@ -63,18 +71,20 @@ export const STAGE_STEPS_BASE: readonly StageStepDef[] = [
   },
 ] as const;
 
+export const TOTAL_STAGE_STEPS = STAGE_STEPS_BASE.length;
+
 /**
  * Single configurable compact-stage assumption for 30-minute daily goals.
- * Steps 2, 4, 5, 6, 9 run at ~half their minutes, and Free Writing / Free Speaking
+ * Steps 2, 4, 5, 6, 7, 10 run at ~half their minutes, and Free Writing (8) / Free Speaking (9)
  * alternate on odd/even study days.
  */
 export const COMPACT_STAGE = {
   thresholdMaxMinutes: 35,
-  coreSteps: [2, 4, 5, 6, 9] as readonly number[],
+  coreSteps: [2, 4, 5, 6, 7, 10] as readonly number[],
   minuteMultiplier: 0.5,
   minMinutesPerStep: 2,
-  alternateOddDayStep: 7 as const,
-  alternateEvenDayStep: 8 as const,
+  alternateOddDayStep: 8 as const,
+  alternateEvenDayStep: 9 as const,
   alternateStepMinutes: 3,
 } as const;
 

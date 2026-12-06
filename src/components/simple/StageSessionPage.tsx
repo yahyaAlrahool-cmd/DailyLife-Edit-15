@@ -9,7 +9,7 @@ import {
   loadStoryPart,
   loadWords350,
 } from "@/lib/simple/data";
-import { buildStagePlan } from "@/lib/simple/plan";
+import { STAGE_STEPS_BASE, TOTAL_STAGE_STEPS, buildStagePlan } from "@/lib/simple/plan";
 import type {
   CatalogItem,
   GrammarRule,
@@ -79,6 +79,11 @@ const StageStep4PracticeWords = lazy(() =>
     default: m.StageStep4PracticeWords,
   })),
 );
+const StageStep5Write = lazy(() =>
+  import("@/components/simple/stage/StageStep5Write").then((m) => ({
+    default: m.StageStep5Write,
+  })),
+);
 const StageStep5ReadAndType = lazy(() =>
   import("@/components/simple/stage/StageStep5ReadAndType").then((m) => ({
     default: m.StageStep5ReadAndType,
@@ -115,13 +120,25 @@ interface StageSessionPageProps {
   initialStep?: number;
 }
 
-const ARABIC_TOGGLE_STEPS = new Set([4, 5, 6]);
+const ARABIC_TOGGLE_STEPS = new Set([4, 5, 6, 7]);
+
+function resolveLegacySavedStep(saved: StageSessionState): number {
+  const step = Math.min(TOTAL_STAGE_STEPS, Math.max(1, saved.currentStep));
+  if (
+    step === 5 &&
+    saved.stepState?.writeSentenceIndex === undefined &&
+    (saved.stepState?.step5Mode === "read" || saved.stepState?.step5Mode === "readAlong")
+  ) {
+    return 6;
+  }
+  return step;
+}
 
 function createFreshSessionState(stageId: string, step = 1): StageSessionState {
   const now = new Date().toISOString();
   return {
     stageId,
-    currentStep: Math.min(9, Math.max(1, step)),
+    currentStep: Math.min(TOTAL_STAGE_STEPS, Math.max(1, step)),
     startedAt: now,
     updatedAt: now,
     activeElapsedSec: 0,
@@ -167,7 +184,9 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
     initialSaved
       ? {
           ...initialSaved,
-          ...(initialStep ? { currentStep: Math.min(9, Math.max(1, initialStep)) } : {}),
+          currentStep: initialStep
+            ? Math.min(TOTAL_STAGE_STEPS, Math.max(1, initialStep))
+            : resolveLegacySavedStep(initialSaved),
         }
       : createFreshSessionState(stageId, initialStep ?? 1),
   );
@@ -339,7 +358,7 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
   }, [persistSnapshotImmediately]);
 
   useEffect(() => {
-    if (initialStep && initialStep >= 1 && initialStep <= 9) {
+    if (initialStep && initialStep >= 1 && initialStep <= TOTAL_STAGE_STEPS) {
       audioManager.stop();
       setShowingStageAnalysis(false);
       setCompletionInfo(null);
@@ -375,9 +394,12 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
     };
   }, [session.currentStep]);
 
-  // Load grammar dataset only when reaching Steps 6 or 9
+  // Load grammar dataset when reaching Steps 6, 7, or 10
   useEffect(() => {
-    if ((session.currentStep !== 6 && session.currentStep !== 9) || loadedGrammarRef.current) {
+    if (
+      (session.currentStep !== 6 && session.currentStep !== 7 && session.currentStep !== 10) ||
+      loadedGrammarRef.current
+    ) {
       return;
     }
     loadedGrammarRef.current = true;
@@ -390,9 +412,12 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
     };
   }, [session.currentStep]);
 
-  // Load catalog only for Step 9 next-stage lookup / completion card
+  // Load catalog only for Step 10 next-stage lookup / completion card
   useEffect(() => {
-    if ((session.currentStep !== 9 && !completionInfo) || loadedCatalogRef.current) {
+    if (
+      (session.currentStep !== TOTAL_STAGE_STEPS && !completionInfo) ||
+      loadedCatalogRef.current
+    ) {
       return;
     }
     loadedCatalogRef.current = true;
@@ -453,6 +478,7 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
   }, []);
 
   const currentStepDef = plan.steps.find((s) => s.step === session.currentStep) ??
+    STAGE_STEPS_BASE.find((s) => s.step === session.currentStep) ??
     plan.steps[0] ?? {
       step: session.currentStep,
       key: "listen",
@@ -466,6 +492,7 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
     (nextStep: number, accuracyForCurrent?: number) => {
       logPerfEvent("stage:advanceStep", `-> step ${nextStep}`);
       audioManager.stop();
+      footerStore.setFooterState({});
       const nowElapsed = timerController.getActiveElapsedSec();
       const elapsedForStep = Math.max(1, nowElapsed - stepStartElapsedRef.current);
       stepStartElapsedRef.current = nowElapsed;
@@ -497,7 +524,7 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
         const target =
           nextStep < prev.currentStep
             ? Math.max(1, nextStep)
-            : (stepNums.find((num) => num >= nextStep) ?? Math.min(9, nextStep));
+            : (stepNums.find((num) => num >= nextStep) ?? Math.min(TOTAL_STAGE_STEPS, nextStep));
 
         return {
           ...prev,
@@ -514,7 +541,7 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
         if (mountedRef.current) setStepBannerVisible(false);
       }, 600);
     },
-    [currentStepDef.titleEn, plan.steps, stageId, timerController],
+    [currentStepDef.titleEn, footerStore, plan.steps, stageId, timerController],
   );
 
   const goBackPreviousStep = useCallback(() => {
@@ -632,17 +659,22 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
       if (prev.currentStep === 2) delete clearedStepState.subtitleIndex;
       if (prev.currentStep === 4) delete clearedStepState.wordPracticeIndex;
       if (prev.currentStep === 5) {
+        delete clearedStepState.writeSentenceIndex;
+        delete clearedStepState.completedWriteIndices;
+        delete clearedStepState.typingValue;
+      }
+      if (prev.currentStep === 6) {
         delete clearedStepState.step5Mode;
         delete clearedStepState.step5PageIndex;
         delete clearedStepState.typingPromptIndex;
         delete clearedStepState.typingValue;
         delete clearedStepState.completedTypingIndices;
       }
-      if (prev.currentStep === 6) {
+      if (prev.currentStep === 7) {
         delete clearedStepState.grammarShowingIntro;
         delete clearedStepState.grammarItemIndex;
       }
-      if (prev.currentStep === 9) {
+      if (prev.currentStep === 10) {
         delete clearedStepState.examQuestionIndex;
         delete clearedStepState.examAnswers;
       }
@@ -650,8 +682,8 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
         ...prev,
         ...(prev.currentStep === 3 ? { pickedWords: [] } : {}),
         ...(prev.currentStep === 4 ? { practicedWords: [] } : {}),
-        ...(prev.currentStep === 7 ? { writingDrafts: [] } : {}),
-        ...(prev.currentStep === 8
+        ...(prev.currentStep === 8 ? { writingDrafts: [] } : {}),
+        ...(prev.currentStep === 9
           ? { speakingTranscript: "", speakingElapsedSec: 0, speakingReport: null }
           : {}),
         currentItemIndex: 1,
@@ -798,14 +830,14 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
       type: "step_end",
       area: "exams",
       stageId,
-      step: 9,
+      step: TOTAL_STAGE_STEPS,
       accuracyPct: result.overallPct,
     });
     logActivity({
       type: "session_end",
       area: "exams",
       stageId,
-      step: 9,
+      step: TOTAL_STAGE_STEPS,
       seconds: totalActiveElapsedSec,
       overallPct: result.overallPct,
     });
@@ -825,7 +857,7 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
     });
   };
 
-  const progressFraction = Math.min(1, Math.max(0.05, session.currentStep / 9));
+  const progressFraction = Math.min(1, Math.max(0.05, session.currentStep / TOTAL_STAGE_STEPS));
   const activeGrammarNode = story ? getGrammarStageNode(story.grammarStageId) : null;
   const activeGrammarRule =
     story && activeGrammarNode && grammarRules.length > 0
@@ -834,8 +866,8 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
 
   const stepBadge =
     lang === "ar"
-      ? `${pickUi(UI_STRINGS.session.stepOf, "ar")} ${session.currentStep} ${pickUi(UI_STRINGS.session.of, "ar")} 9`
-      : `Step ${session.currentStep} of 9`;
+      ? `${pickUi(UI_STRINGS.session.stepOf, "ar")} ${session.currentStep} ${pickUi(UI_STRINGS.session.of, "ar")} ${TOTAL_STAGE_STEPS}`
+      : `Step ${session.currentStep} of ${TOTAL_STAGE_STEPS}`;
   const stepTitle = lang === "ar" ? currentStepDef.titleAr : currentStepDef.titleEn;
 
   return (
@@ -879,8 +911,8 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
               className="dh-fade-up rounded-full border border-[#2fd37a] bg-[#1b1819] px-5 py-2 text-xs font-extrabold text-[#2fd37a] shadow-lg"
             >
               {lang === "ar"
-                ? `${pickUi(UI_STRINGS.session.stepOf, "ar")} ${session.currentStep} ${pickUi(UI_STRINGS.session.of, "ar")} 9 · ${currentStepDef.titleAr}`
-                : `Step ${session.currentStep} of 9 · ${currentStepDef.titleEn}`}
+                ? `${pickUi(UI_STRINGS.session.stepOf, "ar")} ${session.currentStep} ${pickUi(UI_STRINGS.session.of, "ar")} ${TOTAL_STAGE_STEPS} · ${currentStepDef.titleAr}`
+                : `Step ${session.currentStep} of ${TOTAL_STAGE_STEPS} · ${currentStepDef.titleEn}`}
             </div>
           </div>
         )}
@@ -1021,37 +1053,54 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
                   onCompleteStep={() => advanceToStep(5, 100)}
                 />
               ) : session.currentStep === 5 ? (
-                <StageStep5ReadAndType
+                <StageStep5Write
                   key={`5-${stepResetNonce}`}
+                  story={story}
+                  audioSpeed={sessionAudioSpeed}
+                  uiLang={lang}
+                  initialSentenceIndex={session.stepState?.writeSentenceIndex ?? 0}
+                  initialCompletedIndices={session.stepState?.completedWriteIndices ?? []}
+                  sessionPaused={timerStatus.paused}
+                  onRecordMetrics={handleRecordStep5Metrics}
+                  onProgressReport={(idx, total, patch) => updateResumeMeta(idx, total, patch)}
+                  onBackStep={() => advanceToStep(4)}
+                  onCompleteStep={() => advanceToStep(6, session.typingAccuracyPct)}
+                />
+              ) : session.currentStep === 6 ? (
+                <StageStep5ReadAndType
+                  key={`6-${stepResetNonce}`}
+                  stageMode="read"
+                  stepNumber={6}
                   story={story}
                   words350={words350}
                   oxford={oxford}
                   myWords={myWords}
                   pickedWords={session.pickedWords}
-                  audioSpeed={settings.audioSpeed}
+                  audioSpeed={sessionAudioSpeed as 0.75 | 1 | 1.25}
                   showArabic={settings.showArabic}
                   showDraftArabic={settings.showDraftArabic}
                   {...(session.stepState ? { initialResume: session.stepState } : {})}
                   sessionPaused={timerStatus.paused}
-                  onChangeSpeed={(speed) => void updateSettings({ audioSpeed: speed })}
+                  onChangeSpeed={(speed) => setSessionAudioSpeed(speed)}
                   onUpsertWord={upsertWord}
                   onRecordMetrics={handleRecordStep5Metrics}
                   onProgressReport={({ itemIndex, itemTotal, ...patch }) =>
                     updateResumeMeta(itemIndex, itemTotal, patch)
                   }
-                  onBackStep={() => advanceToStep(4)}
-                  onCompleteStep={() => advanceToStep(6, session.typingAccuracyPct)}
+                  onBackStep={() => advanceToStep(5)}
+                  onCompleteStep={() => advanceToStep(7, 100)}
                 />
-              ) : session.currentStep === 6 && grammarRules.length > 0 ? (
+              ) : session.currentStep === 7 && grammarRules.length > 0 ? (
                 <StageStep6Grammar
-                  key={`6-${stepResetNonce}`}
+                  key={`7-${stepResetNonce}`}
                   grammarStageId={story.grammarStageId}
                   grammarRules={grammarRules}
                   grammarState={grammar}
                   showArabic={settings.showArabic}
                   showDraftArabic={settings.showDraftArabic}
                   stageIdOverride={story.id}
-                  sourcePrefix={`Stage ${story.partNumber} · Step 6`}
+                  stepNumber={7}
+                  sourcePrefix={`Stage ${story.partNumber} · Step 7`}
                   {...(session.stepState?.grammarShowingIntro !== undefined
                     ? { initialShowingIntro: session.stepState.grammarShowingIntro }
                     : {})}
@@ -1070,7 +1119,7 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
                       grammarItemIndex: Math.max(0, itemIdx - 1),
                     })
                   }
-                  onBackStep={() => advanceToStep(5)}
+                  onBackStep={() => advanceToStep(6)}
                   onCompleteStep={() => {
                     const gAcc =
                       session.grammarTotalCount > 0
@@ -1078,13 +1127,14 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
                             (session.grammarCorrectCount / session.grammarTotalCount) * 100,
                           )
                         : 100;
-                    advanceToStep(7, gAcc);
+                    advanceToStep(8, gAcc);
                   }}
                 />
-              ) : session.currentStep === 7 ? (
+              ) : session.currentStep === 8 ? (
                 <StageStep7FreeWriting
-                  key={`7-${stepResetNonce}`}
+                  key={`8-${stepResetNonce}`}
                   story={story}
+                  stepNumber={8}
                   targetWords={session.pickedWords}
                   initialDrafts={session.writingDrafts}
                   onSaveDrafts={(drafts) =>
@@ -1098,13 +1148,14 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
                       currentItemTotal: Math.max(1, story.writingQuestions.length || 3),
                     }))
                   }
-                  onBackStep={() => advanceToStep(6)}
-                  onCompleteStep={() => advanceToStep(8, 100)}
+                  onBackStep={() => advanceToStep(7)}
+                  onCompleteStep={() => advanceToStep(9, 100)}
                 />
-              ) : session.currentStep === 8 && !showingStageAnalysis ? (
+              ) : session.currentStep === 9 && !showingStageAnalysis ? (
                 <StageStep8FreeSpeaking
-                  key={`8-${stepResetNonce}`}
+                  key={`9-${stepResetNonce}`}
                   story={story}
+                  stepNumber={9}
                   targetWords={session.pickedWords}
                   initialTranscript={session.speakingTranscript}
                   initialElapsedSec={session.speakingElapsedSec}
@@ -1116,7 +1167,7 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
                       speakingElapsedSec: elapsedSec,
                     }))
                   }
-                  onBackStep={() => advanceToStep(7)}
+                  onBackStep={() => advanceToStep(8)}
                   onFinishSpeaking={(transcript, elapsedSec) => {
                     setSession((prev) => ({
                       ...prev,
@@ -1126,9 +1177,9 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
                     setShowingStageAnalysis(true);
                   }}
                 />
-              ) : session.currentStep === 8 && showingStageAnalysis ? (
+              ) : session.currentStep === 9 && showingStageAnalysis ? (
                 <StageAnalysisCard
-                  key={`8a-${stepResetNonce}`}
+                  key={`9a-${stepResetNonce}`}
                   stageTitle={story.title}
                   session={session}
                   transcript={session.speakingTranscript}
@@ -1141,13 +1192,14 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
                   }}
                   onContinueToExam={() => {
                     setShowingStageAnalysis(false);
-                    advanceToStep(9, 100);
+                    advanceToStep(10, 100);
                   }}
                 />
-              ) : session.currentStep === 9 && activeGrammarRule ? (
+              ) : session.currentStep === 10 && activeGrammarRule ? (
                 <StageStep9FinalExam
-                  key={`9-${stepResetNonce}`}
+                  key={`10-${stepResetNonce}`}
                   story={story}
+                  stepNumber={10}
                   pickedWords={session.pickedWords}
                   words350={words350}
                   grammarRule={activeGrammarRule}
@@ -1163,7 +1215,7 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
                       examAnswers: ans,
                     })
                   }
-                  onBackStep={() => advanceToStep(8)}
+                  onBackStep={() => advanceToStep(9)}
                   onFinishExam={(res, action) => void handleFinishStageExam(res, action)}
                 />
               ) : (
@@ -1184,7 +1236,7 @@ export function StageSessionPage({ stageId, initialStep }: StageSessionPageProps
             fallbackBackDisabled={session.currentStep <= 1}
             onFallbackBack={goBackPreviousStep}
             onFallbackPrimary={() => {
-              if (session.currentStep < 9) {
+              if (session.currentStep < TOTAL_STAGE_STEPS) {
                 advanceToStep(session.currentStep + 1);
               }
             }}

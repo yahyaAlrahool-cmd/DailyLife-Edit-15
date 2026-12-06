@@ -38,6 +38,7 @@ interface StageStep6GrammarProps {
   allowedTypes?: readonly GrammarExerciseType[];
   exerciseCount?: number;
   stageIdOverride?: string;
+  stepNumber?: number;
   sourcePrefix?: string;
   exercisesOverride?: readonly GrammarExerciseItem[];
   initialShowingIntro?: boolean;
@@ -66,6 +67,7 @@ export function StageStep6Grammar({
   allowedTypes,
   exerciseCount,
   stageIdOverride,
+  stepNumber = 6,
   sourcePrefix,
   exercisesOverride,
   initialShowingIntro,
@@ -149,7 +151,7 @@ export function StageStep6Grammar({
       type: "item_answered",
       area: "grammar",
       stageId: stageIdOverride ?? `grammar-${node.stageId}`,
-      step: 6,
+      step: stepNumber,
       correct: isCorrectAnswer,
       timeMs,
       itemType: currentItem.type,

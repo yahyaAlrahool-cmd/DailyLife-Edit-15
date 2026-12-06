@@ -34,6 +34,7 @@ import { DraggableWordBuilder } from "@/components/simple/stage/DraggableWordBui
 
 interface StageStep9FinalExamProps {
   story: StoryPart;
+  stepNumber?: number;
   pickedWords: readonly string[];
   words350: readonly Word350Entry[];
   grammarRule: GrammarRule;
@@ -97,6 +98,7 @@ function mapQuestionKindToSnapshotExercise(
 
 export function StageStep9FinalExam({
   story,
+  stepNumber = 9,
   pickedWords,
   words350,
   grammarRule,
@@ -323,7 +325,7 @@ export function StageStep9FinalExam({
           type: "item_answered",
           area: "exams",
           stageId: story.id,
-          step: 9,
+          step: stepNumber,
           correct: resItem.status === "correct",
           timeMs: questionTimeMsRef.current[q.id] ?? 1500,
           itemType: q.questionKind,
@@ -338,7 +340,7 @@ export function StageStep9FinalExam({
         type: "exam_finished",
         area: "exams",
         stageId: story.id,
-        step: 9,
+        step: stepNumber,
         overallPct: graded.overallPct,
         bySkill: graded.bySkill,
         speakingSkipped: graded.speakingSkipped,
@@ -375,7 +377,7 @@ export function StageStep9FinalExam({
           wordId: null,
           word: q.targetWord ?? null,
           stageId: story.id,
-          sourceLabel: `Stage ${story.partNumber} · Step 9 · Final exam (${q.skillLabel})`,
+          sourceLabel: `Stage ${story.partNumber} · Step ${stepNumber} · Final exam (${q.skillLabel})`,
           itemSnapshot: {
             exerciseType: mapQuestionKindToSnapshotExercise(q),
             prompt: q.prompt,
@@ -399,6 +401,7 @@ export function StageStep9FinalExam({
     speech,
     story.id,
     story.partNumber,
+    stepNumber,
     words350,
   ]);
 

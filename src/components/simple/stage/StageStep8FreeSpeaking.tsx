@@ -16,6 +16,7 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 interface StageStep8FreeSpeakingProps {
   story: StoryPart;
+  stepNumber?: number;
   targetWords: readonly string[];
   initialTranscript: string;
   initialElapsedSec: number;
@@ -27,6 +28,7 @@ interface StageStep8FreeSpeakingProps {
 
 export function StageStep8FreeSpeaking({
   story,
+  stepNumber = 8,
   targetWords,
   initialTranscript,
   initialElapsedSec,
@@ -183,7 +185,7 @@ export function StageStep8FreeSpeaking({
           type: "speaking_recorded",
           area: "speaking",
           stageId: story.id,
-          step: 8,
+          step: stepNumber,
           seconds: deltaSec,
           wordCount: deltaWords,
         });
@@ -198,7 +200,7 @@ export function StageStep8FreeSpeaking({
           type: "pronunciation_score",
           area: "speaking",
           stageId: story.id,
-          step: 8,
+          step: stepNumber,
           scorePct: pct,
         });
         const lowPron = analyzeLowPronunciation({
@@ -221,7 +223,7 @@ export function StageStep8FreeSpeaking({
             wordId: null,
             word: targetWord,
             stageId: story.id,
-            sourceLabel: `Stage ${story.partNumber} · Step 8 · Free speaking`,
+            sourceLabel: `Stage ${story.partNumber} · Step ${stepNumber} · Free speaking`,
             itemSnapshot: {
               exerciseType: "pronunciation",
               prompt: `Say "${targetWord}" clearly`,
@@ -278,7 +280,7 @@ export function StageStep8FreeSpeaking({
             type: "speaking_recorded",
             area: "speaking",
             stageId: story.id,
-            step: 8,
+            step: stepNumber,
             seconds: deltaSec > 0 ? deltaSec : finalSec,
             wordCount: deltaWords,
           });

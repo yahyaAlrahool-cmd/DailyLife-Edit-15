@@ -15,11 +15,12 @@ interface StageAnalysisCardProps {
 const STEP_SHORT_LABELS = [
   { step: 1, short: "Listen", mins: 4 },
   { step: 2, short: "Subs", mins: 6 },
-  { step: 3, short: "Words", mins: 9 },
-  { step: 4, short: "Read", mins: 12 },
-  { step: 6, short: "Gram.", mins: 6 },
-  { step: 7, short: "Write", mins: 6 },
-  { step: 8, short: "Speak", mins: 5 },
+  { step: 3, short: "Words", mins: 8 },
+  { step: 5, short: "Write", mins: 6 },
+  { step: 6, short: "Read", mins: 6 },
+  { step: 7, short: "Gram.", mins: 6 },
+  { step: 8, short: "Essay", mins: 6 },
+  { step: 9, short: "Speak", mins: 5 },
 ];
 
 export function StageAnalysisCard({
@@ -167,7 +168,7 @@ export function StageAnalysisCard({
       <div className="grid shrink-0 items-start gap-4 lg:grid-cols-[1.35fr_1fr]">
         <div className="dh-simple-card flex flex-col justify-between gap-3 p-5">
           <p className="text-xs font-semibold text-[#a8a2a3]">Time and accuracy per step</p>
-          <div className="grid grid-cols-7 items-end gap-2 pt-2">
+          <div className="grid grid-cols-8 items-end gap-2 pt-2">
             {STEP_SHORT_LABELS.map((item) => {
               const recorded = session.stepStats.find((s) => s.step === item.step);
               const mins = recorded ? Math.max(1, Math.round(recorded.elapsedSec / 60)) : item.mins;

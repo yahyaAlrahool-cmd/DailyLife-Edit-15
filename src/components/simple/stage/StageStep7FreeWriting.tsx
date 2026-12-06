@@ -13,6 +13,7 @@ function escapeRegExp(str: string): string {
 
 interface StageStep7FreeWritingProps {
   story: StoryPart;
+  stepNumber?: number;
   targetWords: readonly string[];
   initialDrafts: readonly string[];
   onSaveDrafts: (drafts: string[]) => void;
@@ -22,6 +23,7 @@ interface StageStep7FreeWritingProps {
 
 export function StageStep7FreeWriting({
   story,
+  stepNumber = 7,
   targetWords,
   initialDrafts,
   onSaveDrafts,
@@ -90,7 +92,7 @@ export function StageStep7FreeWriting({
       type: "writing_submitted",
       area: "writing",
       stageId: story.id,
-      step: 7,
+      step: stepNumber,
       wordCount,
       questionsAnswered: nonEmpty.length,
     });

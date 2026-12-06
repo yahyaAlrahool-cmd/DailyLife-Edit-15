@@ -55,7 +55,7 @@ export const activityEventSchema = z.object({
   type: activityEventTypeSchema,
   area: studyAreaSchema.default("other"),
   stageId: z.string().optional(),
-  step: z.number().int().min(1).max(9).optional(),
+  step: z.number().int().min(1).max(10).optional(),
   route: z.string().optional(),
   seconds: z.number().nonnegative().optional(),
   timeMs: z.number().nonnegative().optional(),

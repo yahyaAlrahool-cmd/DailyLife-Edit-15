@@ -85,6 +85,8 @@ interface StageStep5ReadAndTypeProps {
   audioSpeed: 0.75 | 1 | 1.25;
   showArabic: boolean;
   showDraftArabic?: boolean;
+  stageMode?: "legacy" | "read";
+  stepNumber?: number;
   initialResume?: StageStepResume;
   sessionPaused?: boolean;
   onChangeSpeed: (speed: 0.75 | 1 | 1.25) => void;
@@ -111,6 +113,8 @@ export function StageStep5ReadAndType({
   audioSpeed,
   showArabic,
   showDraftArabic = true,
+  stageMode = "legacy",
+  stepNumber,
   initialResume,
   sessionPaused = false,
   onChangeSpeed,
@@ -120,6 +124,8 @@ export function StageStep5ReadAndType({
   onBackStep,
   onCompleteStep,
 }: StageStep5ReadAndTypeProps) {
+  const effectiveStepNumber = stepNumber ?? (stageMode === "read" ? 6 : 5);
+  const isReadOnlyStage = stageMode === "read";
   const pages: StoryPage[] = useMemo(() => {
     if (story.pages.length > 0) return story.pages;
     return [
@@ -137,9 +143,10 @@ export function StageStep5ReadAndType({
     Math.min(Math.max(0, pages.length - 1), initialResume?.step5PageIndex ?? 0),
   );
 
-  const [mode, setMode] = useState<Step5Mode>(() =>
-    mapResumeModeToInternal(initialResume?.step5Mode),
-  );
+  const [mode, setMode] = useState<Step5Mode>(() => {
+    const mapped = mapResumeModeToInternal(initialResume?.step5Mode);
+    return isReadOnlyStage && mapped === "typing_phrases" ? "reading_pages" : mapped;
+  });
   const [activePageIndex, setActivePageIndex] = useState(initialPageIdx);
   const [selectedTapWord, setSelectedTapWord] = useState<string | null>(null);
   const [detailSubject, setDetailSubject] = useState<WordDetailSubject | null>(null);
@@ -214,11 +221,11 @@ export function StageStep5ReadAndType({
         type: "reading_page",
         area: "reading",
         stageId: story.id,
-        step: 5,
+        step: effectiveStepNumber,
         pageNumber: activePage.pageNumber,
       });
     }
-  }, [mode, activePage.pageNumber, story.id]);
+  }, [mode, activePage.pageNumber, story.id, effectiveStepNumber]);
 
   useEffect(() => {
     const nextPage = pages[activePageIndex + 1];
@@ -469,7 +476,7 @@ export function StageStep5ReadAndType({
       type: "typing_phrase",
       area: "typing",
       stageId: story.id,
-      step: 5,
+      step: effectiveStepNumber,
       accuracyPct: phraseMetrics.accuracyPct,
       wpm: phraseMetrics.wpm,
       errors: stats.errorCount,
@@ -555,7 +562,7 @@ export function StageStep5ReadAndType({
       type: "item_answered",
       area: "vocabulary",
       stageId: story.id,
-      step: 5,
+      step: effectiveStepNumber,
       correct: isCorrect,
       itemType: "word_quiz",
       skill: "words",
@@ -568,7 +575,7 @@ export function StageStep5ReadAndType({
       type: "word_practiced",
       area: "vocabulary",
       stageId: story.id,
-      step: 5,
+      step: effectiveStepNumber,
       wordId: quizQuestion.wordId,
       word: quizQuestion.word,
     });
@@ -643,11 +650,19 @@ export function StageStep5ReadAndType({
               onBackStep?.();
             }
           },
-          primaryLabel: activePageIndex < pages.length - 1 ? "Next page" : "Type phrases",
+          primaryLabel:
+            activePageIndex < pages.length - 1
+              ? "Next page"
+              : isReadOnlyStage
+                ? "Read along"
+                : "Type phrases",
           onPrimary: () => {
             audioManager.stop();
             if (activePageIndex < pages.length - 1) {
               jumpReadingPage(activePageIndex + 1);
+            } else if (isReadOnlyStage) {
+              setSelectedTapWord(null);
+              setMode("read_along");
             } else {
               enterTypingMode();
             }
@@ -687,9 +702,9 @@ export function StageStep5ReadAndType({
               backLabel: "Back",
               onBack: () => {
                 audioManager.stop();
-                setMode("typing_phrases");
+                setMode(isReadOnlyStage ? "reading_pages" : "typing_phrases");
               },
-              primaryLabel: "Finish reading & typing",
+              primaryLabel: isReadOnlyStage ? "Finish reading" : "Finish reading & typing",
               onPrimary: () => {
                 audioManager.stop();
                 setMode("summary");
@@ -704,7 +719,9 @@ export function StageStep5ReadAndType({
                 audioManager.stop();
                 onCompleteStep();
               },
-              centerStat: `${accuracyPct}% accuracy`,
+              centerStat: isReadOnlyStage
+                ? `${pages.length} pages read`
+                : `${accuracyPct}% accuracy`,
             },
     [
       mode,
@@ -713,6 +730,7 @@ export function StageStep5ReadAndType({
       safePromptIdx,
       typingPrompts.length,
       isTypingMidPhrase,
+      isReadOnlyStage,
       showPagesModal,
       showFullStoryModal,
       showSettingsDrawer,
@@ -794,13 +812,15 @@ export function StageStep5ReadAndType({
               <BookOpen className="size-3.5" aria-hidden="true" />
               <span>Pages</span>
             </button>
-            <button
-              type="button"
-              onClick={enterTypingMode}
-              className="dh-simple-btn dh-simple-btn-primary min-h-[44px] px-4 text-xs"
-            >
-              Type phrases ({Math.min(8, Math.max(6, activePage.phrases.length))})
-            </button>
+            {!isReadOnlyStage && (
+              <button
+                type="button"
+                onClick={enterTypingMode}
+                className="dh-simple-btn dh-simple-btn-primary min-h-[44px] px-4 text-xs"
+              >
+                Type phrases ({Math.min(8, Math.max(6, activePage.phrases.length))})
+              </button>
+            )}
           </div>
         </div>
 
@@ -860,7 +880,7 @@ export function StageStep5ReadAndType({
               type: "word_added",
               area: "vocabulary",
               stageId: story.id,
-              step: 5,
+              step: effectiveStepNumber,
               wordId: rec.id,
               word: rec.word,
             });
@@ -888,7 +908,11 @@ export function StageStep5ReadAndType({
         <p className="text-base font-bold text-[#f4f1f0]">
           {story.title} · Page {activePage.pageNumber}
         </p>
-        <p>Read carefully, tap unfamiliar words, then practice typing phrases.</p>
+        <p>
+          {isReadOnlyStage
+            ? "Read carefully, tap unfamiliar words, then listen and read along."
+            : "Read carefully, tap unfamiliar words, then practice typing phrases."}
+        </p>
       </div>
     );
 
@@ -1006,6 +1030,7 @@ export function StageStep5ReadAndType({
             setDetailSubject(subject);
           }}
           onUpsertWord={onUpsertWord}
+          stepNumber={effectiveStepNumber}
         />
         <WordDetailDrawer
           subject={detailSubject}
@@ -1022,7 +1047,9 @@ export function StageStep5ReadAndType({
     return (
       <div className="dh-fade-up mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col justify-center gap-5 pb-[6vh]">
         <div className="shrink-0">
-          <p className="text-xs font-semibold text-[#2fd37a]">Reading &amp; typing block done</p>
+          <p className="text-xs font-semibold text-[#2fd37a]">
+            {isReadOnlyStage ? "Reading block done" : "Reading & typing block done"}
+          </p>
           <h2 className="mt-1 text-3xl font-extrabold text-[#f4f1f0] sm:text-4xl">
             Nice work, {story.title}
           </h2>
@@ -1082,7 +1109,7 @@ export function StageStep5ReadAndType({
           </div>
         </div>
 
-        {missedSentences.length > 0 && (
+        {!isReadOnlyStage && missedSentences.length > 0 && (
           <div className="shrink-0">
             <button
               type="button"
@@ -1556,6 +1583,7 @@ interface Step5ReadAlongViewProps {
   myWords: readonly MyWordRecord[];
   onOpenDetail: (subject: WordDetailSubject) => void;
   onUpsertWord: (word: MyWordRecord) => Promise<unknown>;
+  stepNumber: number;
 }
 
 function ReadAlongElapsedBadge({ controller }: { controller: SubtitlePlayerController }) {
@@ -1580,6 +1608,7 @@ function Step5ReadAlongView({
   myWords,
   onOpenDetail,
   onUpsertWord,
+  stepNumber,
 }: Step5ReadAlongViewProps) {
   const player = useSubtitlePlayer({
     sentences: story.sentences,
@@ -1783,7 +1812,7 @@ function Step5ReadAlongView({
             type: "word_added",
             area: "vocabulary",
             stageId: story.id,
-            step: 5,
+            step: stepNumber,
             wordId: rec.id,
             word: rec.word,
           });

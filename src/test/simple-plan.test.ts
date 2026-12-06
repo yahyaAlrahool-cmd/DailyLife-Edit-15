@@ -40,11 +40,11 @@ describe("Simple Mode daily goal planner", () => {
     }
   });
 
-  it("scales all 9 steps proportionally with a 2-minute minimum floor for 1h..6h goals", () => {
+  it("scales all 10 steps proportionally with a 2-minute minimum floor for 1h..6h goals", () => {
     for (const goal of [60, 120, 180, 240, 360]) {
       const plan = buildStagePlan(goal, 1);
       expect(plan.isCompact).toBe(false);
-      expect(plan.steps).toHaveLength(9);
+      expect(plan.steps).toHaveLength(10);
       for (const step of plan.steps) {
         expect(step.plannedMinutes).toBeGreaterThanOrEqual(MIN_STEP_MINUTES);
       }

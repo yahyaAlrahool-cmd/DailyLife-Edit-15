@@ -397,6 +397,59 @@
   animation: dh-outline-fade-out 160ms var(--ease-out) forwards;
 }
 
+/* Step 5 Write phrase vertical slide (450ms cubic-bezier(0.22, 1, 0.36, 1)) */
+@keyframes dh-write-out {
+  from {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(0, -170px, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes dh-write-in {
+  from {
+    transform: translate3d(0, 170px, 0);
+    opacity: 0;
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes dh-write-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dh-write-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.dh-write-animating {
+  will-change: transform, opacity;
+}
+
+.dh-write-outgoing {
+  animation: dh-write-out 450ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.dh-write-incoming {
+  animation: dh-write-in 450ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* Reduced motion: "reduce" OR ("device" + OS prefers-reduced-motion).
    Never affects data-motion="always". Uses 150ms opacity cross-fade only. */
 .dh-simple[data-motion="reduce"] *,
@@ -487,6 +540,20 @@
   opacity: 0.4 !important;
 }
 
+.dh-simple[data-motion="reduce"] .dh-write-animating {
+  will-change: opacity;
+}
+
+.dh-simple[data-motion="reduce"] .dh-write-outgoing {
+  animation: dh-write-fade-out 150ms ease forwards !important;
+  transform: none !important;
+}
+
+.dh-simple[data-motion="reduce"] .dh-write-incoming {
+  animation: dh-write-fade-in 150ms ease both !important;
+  transform: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dh-simple[data-motion="device"] *,
   .dh-simple[data-motion="device"] *::before,
@@ -574,6 +641,20 @@
   .dh-simple[data-motion="device"] .dh-outline-glow {
     animation: none !important;
     opacity: 0.4 !important;
+  }
+
+  .dh-simple[data-motion="device"] .dh-write-animating {
+    will-change: opacity;
+  }
+
+  .dh-simple[data-motion="device"] .dh-write-outgoing {
+    animation: dh-write-fade-out 150ms ease forwards !important;
+    transform: none !important;
+  }
+
+  .dh-simple[data-motion="device"] .dh-write-incoming {
+    animation: dh-write-fade-in 150ms ease both !important;
+    transform: none !important;
   }
 }
 

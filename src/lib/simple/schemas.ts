@@ -225,7 +225,7 @@ export const speakingReportSchema = z.object({
 export type SpeakingReport = z.infer<typeof speakingReportSchema>;
 
 export const stepStatSchema = z.object({
-  step: z.number().int().min(1).max(9),
+  step: z.number().int().min(1).max(10),
   name: z.string(),
   elapsedSec: z.number().nonnegative(),
   accuracyPct: z.number().min(0).max(100),
@@ -299,6 +299,8 @@ export const stageStepResumeSchema = z.object({
   listenElapsedMs: z.number().nonnegative().optional(),
   subtitleIndex: z.number().int().nonnegative().optional(),
   wordPracticeIndex: z.number().int().nonnegative().optional(),
+  writeSentenceIndex: z.number().int().nonnegative().optional(),
+  completedWriteIndices: z.array(z.number().int().nonnegative()).optional(),
   step5Mode: z.enum(["read", "type", "readAlong"]).optional(),
   step5PageIndex: z.number().int().nonnegative().optional(),
   typingSource: z.enum(["phrases", "sentences"]).optional(),
@@ -316,7 +318,7 @@ export type StageStepResume = z.infer<typeof stageStepResumeSchema>;
 
 export const stageSessionStateSchema = z.object({
   stageId: z.string().min(1),
-  currentStep: z.number().int().min(1).max(9).default(1),
+  currentStep: z.number().int().min(1).max(10).default(1),
   startedAt: z.string(),
   updatedAt: z.string(),
   activeElapsedSec: z.number().nonnegative().default(0),

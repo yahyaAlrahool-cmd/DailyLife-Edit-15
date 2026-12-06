@@ -173,6 +173,10 @@ export interface InlineTextTypistProps {
   resetKey?: string | number;
   focusSignal?: number;
   metricsBus?: TypistMetricsBus;
+  hideCaretWhenComplete?: boolean;
+  manualAdvanceOnEnter?: boolean;
+  showTouchHint?: boolean;
+  dir?: "ltr" | "rtl";
   onDirtyChange?: (inProgress: boolean) => void;
   onFirstWrongChar?: (info: { matchedLength: number; wrongChar: string; target: string }) => void;
   onWrongKeyDetail?: (info: { expectedChar: string; wrongChar: string; word: string }) => void;
@@ -196,6 +200,10 @@ export function InlineTextTypist({
   resetKey,
   focusSignal = 0,
   metricsBus,
+  hideCaretWhenComplete = false,
+  manualAdvanceOnEnter = false,
+  showTouchHint = true,
+  dir = "ltr",
   onDirtyChange,
   onFirstWrongChar,
   onWrongKeyDetail,
@@ -379,7 +387,7 @@ export function InlineTextTypist({
           buffer: serializeTypistBuffer(next),
           isComplete: true,
         };
-        if (autoAdvanceDelayMs <= 0) {
+        if (manualAdvanceOnEnter || autoAdvanceDelayMs <= 0) {
           completeFiredRef.current = true;
           callbacksRef.current.onComplete?.(snapshot);
         } else {
@@ -401,7 +409,7 @@ export function InlineTextTypist({
         }
       }
     },
-    [autoAdvanceDelayMs, metricsBus],
+    [autoAdvanceDelayMs, manualAdvanceOnEnter, metricsBus],
   );
 
   const handleSingleChar = useCallback(
@@ -642,6 +650,7 @@ export function InlineTextTypist({
 
       {/* Text rendered inline: green matched + red wrong tail + blinking caret + muted pending */}
       <div
+        dir={dir}
         className={`w-full max-w-full select-none whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${textClassName} ${
           shakeActive ? "dh-wrong-shake" : ""
         }`}
@@ -673,7 +682,7 @@ export function InlineTextTypist({
           </span>
         )}
 
-        {active && (
+        {active && !(hideCaretWhenComplete && state.isComplete) && (
           <span
             aria-hidden="true"
             data-testid="typist-caret"
@@ -697,7 +706,7 @@ export function InlineTextTypist({
       </div>
 
       {/* Touch-only keyboard hint, hidden automatically once focused or on desktop */}
-      {active && !proxyFocused && !state.isComplete && (
+      {showTouchHint && active && !proxyFocused && !state.isComplete && (
         <p className="dh-touch-only text-xs font-medium text-[#a8a2a3]">
           Tap the text to open the keyboard
         </p>
